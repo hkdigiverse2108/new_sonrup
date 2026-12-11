@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { CheckCircle2, CreditCard, Lock, ShoppingBag, Truck, Ticket, Tag, X } from "lucide-react";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { toast } from "sonner";
 import { Container, Crumbs, EmptyState, RouteError } from "@/components/site/Page";
 import { BrandButton } from "@/components/site/Primitives";
@@ -8,6 +8,7 @@ import { inr } from "@/lib/products";
 import { useStore } from "@/lib/store";
 import { useAuth, type Order } from "@/lib/auth";
 import { apiAddOrder, useIntegrationsSettings, getImageUrl, apiValidateCoupon, type CouponValidationResult } from "@/lib/api";
+import { trackBeginCheckout, savePendingPurchase } from "@/lib/analytics";
 
 const API_URL = import.meta.env.VITE_API_URL || "";
 import { cn } from "@/lib/utils";
@@ -52,6 +53,22 @@ function Checkout() {
   const SHIPPING_CHARGE = settings?.shipping_charge ?? 59;
   const shipping = subtotal >= FREE_SHIPPING_THRESHOLD || subtotal === 0 ? 0 : SHIPPING_CHARGE;
   const grandTotal = Math.max(0, subtotal - discountAmount + shipping);
+
+  const trackedCheckoutRef = useRef(false);
+  useEffect(() => {
+    if (trackedCheckoutRef.current || lines.length === 0) return;
+    trackedCheckoutRef.current = true;
+    trackBeginCheckout(
+      lines.map((l) => ({
+        item_id: l.product.slug,
+        item_name: l.product.name,
+        price: l.product.price,
+        quantity: l.qty,
+      })),
+      grandTotal,
+      appliedCoupon?.code,
+    );
+  }, [lines, grandTotal, appliedCoupon?.code]);
 
   const handleApplyCoupon = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
@@ -231,11 +248,35 @@ function Checkout() {
                                 localStorage.setItem("sonrup_token", res.token);
                               }
                               localStorage.setItem("sonrup_last_order_id", id);
+                              savePendingPurchase({
+                                orderId: id,
+                                value: grandTotal,
+                                shipping,
+                                coupon: appliedCoupon?.code,
+                                items: newOrder.items.map((i) => ({
+                                  item_id: i.slug,
+                                  item_name: i.name,
+                                  price: i.price,
+                                  quantity: i.qty,
+                                })),
+                              });
                               clear();
                               window.location.href = `/order-success?orderId=${id}`;
                             }).catch((err) => {
                               console.error(err);
                               localStorage.setItem("sonrup_last_order_id", id);
+                              savePendingPurchase({
+                                orderId: id,
+                                value: grandTotal,
+                                shipping,
+                                coupon: appliedCoupon?.code,
+                                items: newOrder.items.map((i) => ({
+                                  item_id: i.slug,
+                                  item_name: i.name,
+                                  price: i.price,
+                                  quantity: i.qty,
+                                })),
+                              });
                               clear();
                               window.location.href = `/order-success?orderId=${id}`;
                             });
@@ -275,11 +316,35 @@ function Checkout() {
                     localStorage.setItem("sonrup_token", res.token);
                   }
                   localStorage.setItem("sonrup_last_order_id", id);
+                  savePendingPurchase({
+                    orderId: id,
+                    value: grandTotal,
+                    shipping,
+                    coupon: appliedCoupon?.code,
+                    items: newOrder.items.map((i) => ({
+                      item_id: i.slug,
+                      item_name: i.name,
+                      price: i.price,
+                      quantity: i.qty,
+                    })),
+                  });
                   clear();
                   window.location.href = `/order-success?orderId=${id}`;
                 }).catch((err) => {
                   console.error(err);
                   localStorage.setItem("sonrup_last_order_id", id);
+                  savePendingPurchase({
+                    orderId: id,
+                    value: grandTotal,
+                    shipping,
+                    coupon: appliedCoupon?.code,
+                    items: newOrder.items.map((i) => ({
+                      item_id: i.slug,
+                      item_name: i.name,
+                      price: i.price,
+                      quantity: i.qty,
+                    })),
+                  });
                   clear();
                   window.location.href = `/order-success?orderId=${id}`;
                 });

@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { type Product } from "./products";
 import { useProducts } from "./api";
+import { trackAddToCart } from "./analytics";
 
 export type CartLine = { slug: string; qty: number };
 
@@ -50,14 +51,27 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     }
   }, [cart, wishlist]);
 
-  const add = useCallback((slug: string, qty = 1) => {
-    setCart((c) => {
-      const found = c.find((l) => l.slug === slug);
-      if (found) return c.map((l) => (l.slug === slug ? { ...l, qty: l.qty + qty } : l));
-      return [...c, { slug, qty }];
-    });
-    setCartOpen(true);
-  }, []);
+  const add = useCallback(
+    (slug: string, qty = 1) => {
+      setCart((c) => {
+        const found = c.find((l) => l.slug === slug);
+        if (found) return c.map((l) => (l.slug === slug ? { ...l, qty: l.qty + qty } : l));
+        return [...c, { slug, qty }];
+      });
+      setCartOpen(true);
+
+      const product = products.find((p) => p.slug === slug);
+      if (product) {
+        trackAddToCart({
+          item_id: product.slug,
+          item_name: product.name,
+          price: product.price,
+          quantity: qty,
+        });
+      }
+    },
+    [products],
+  );
 
   const setQty = useCallback((slug: string, qty: number) => {
     setCart((c) => (qty <= 0 ? c.filter((l) => l.slug !== slug) : c.map((l) => (l.slug === slug ? { ...l, qty } : l))));

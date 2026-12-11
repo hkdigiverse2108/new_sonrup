@@ -1,8 +1,10 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { useEffect } from "react";
 import { CheckCircle2 } from "lucide-react";
 import { z } from "zod";
 import { Container } from "@/components/site/Page";
 import { BrandButton } from "@/components/site/Primitives";
+import { flushPendingPurchase } from "@/lib/analytics";
 
 const orderSuccessSearchSchema = z.object({
   orderId: z.string().default(""),
@@ -21,6 +23,10 @@ export const Route = createFileRoute("/order-success")({
 
 function OrderSuccessPage() {
   const { orderId } = Route.useSearch();
+
+  useEffect(() => {
+    flushPendingPurchase(orderId);
+  }, [orderId]);
 
   return (
     <main>

@@ -8,7 +8,7 @@ import {
   HeadContent,
   Scripts,
 } from "@tanstack/react-router";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
@@ -20,6 +20,7 @@ import { CartDrawer } from "../components/site/CartDrawer";
 import { Toaster } from "../components/ui/sonner";
 import { ConfirmProvider } from "../components/ui/confirm";
 import { useIntegrationsSettings, useHomeContent, useProducts, useFlavours, integrationsSettingsQueryOptions } from "../lib/api";
+import { trackPageView } from "../lib/analytics";
 
 
 function NotFoundComponent() {
@@ -195,6 +196,15 @@ function RootComponent() {
 function AppContent() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const bare = BARE_ROUTES.includes(pathname) || pathname.startsWith("/admin");
+  const isFirstLoad = useRef(true);
+
+  useEffect(() => {
+    if (isFirstLoad.current) {
+      isFirstLoad.current = false;
+      return;
+    }
+    trackPageView();
+  }, [pathname]);
 
   return (
     <>
